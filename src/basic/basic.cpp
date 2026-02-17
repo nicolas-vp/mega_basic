@@ -52,6 +52,7 @@
 
 #include "basic.h"
 #include "../host/host.h"
+#include "../lang/russian_strings.h" 
 
 #include <avr/pgmspace.h>
 
@@ -60,42 +61,7 @@ int sysSTACKSTART, sysSTACKEND;
 int sysVARSTART, sysVAREND;
 int sysGOSUBSTART, sysGOSUBEND;
 
-const char string_0[] PROGMEM = "OK";
-const char string_1[] PROGMEM = "Bad number";
-const char string_2[] PROGMEM = "Line too long";
-const char string_3[] PROGMEM = "Unexpected input";
-const char string_4[] PROGMEM = "Unterminated string";
-const char string_5[] PROGMEM = "Missing bracket";
-const char string_6[] PROGMEM = "Error in expr";
-const char string_7[] PROGMEM = "Numeric expr expected";
-const char string_8[] PROGMEM = "String expr expected";
-const char string_9[] PROGMEM = "Line number too big";
-const char string_10[] PROGMEM = "Out of memory";
-const char string_11[] PROGMEM = "Div by zero";
-const char string_12[] PROGMEM = "Variable not found";
-const char string_13[] PROGMEM = "Bad command";
-const char string_14[] PROGMEM = "Bad line number";
-const char string_15[] PROGMEM = "Break pressed";
-const char string_16[] PROGMEM = "NEXT without FOR";
-const char string_17[] PROGMEM = "STOP statement";
-const char string_18[] PROGMEM = "Missing THEN in IF";
-const char string_19[] PROGMEM = "RETURN without GOSUB";
-const char string_20[] PROGMEM = "Wrong array dims";
-const char string_21[] PROGMEM = "Bad array index";
-const char string_22[] PROGMEM = "Bad string index";
-const char string_23[] PROGMEM = "Error in VAL input";
-const char string_24[] PROGMEM = "Bad parameter";
-
-//PROGMEM const char *errorTable[] = {
-const char *const errorTable[] PROGMEM = {
-  string_0, string_1, string_2, string_3,
-  string_4, string_5, string_6, string_7,
-  string_8, string_9, string_10, string_11,
-  string_12, string_13, string_14, string_15,
-  string_16, string_17, string_18, string_19,
-  string_20, string_21, string_22, string_23,
-  string_24
-};
+extern const char *const errorTable[];
 
 // Token flags
 // bits 1+2 number of arguments
@@ -113,13 +79,22 @@ const char *const errorTable[] PROGMEM = {
 #define TKN_FMT_POST 0x40
 #define TKN_FMT_PRE 0x80
 
-static unsigned char *dataPtr = NULL;
-static unsigned char *dataTokenPtr = NULL;
+static unsigned char *dataReadPtr = NULL;
+static unsigned char *dataLineEnd = NULL;
 
 PROGMEM const TokenTableEntry tokenTable[] = {
-  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { "(", 0 }, { ")", 0 }, { "+", 0 }, { "-", 0 }, { "*", 0 }, { "/", 0 }, { "=", 0 }, { ">", 0 }, { "<", 0 }, { "<>", 0 }, { ">=", 0 }, { "<=", 0 }, { ":", TKN_FMT_POST }, { ";", 0 }, { ",", 0 }, { "AND", TKN_FMT_PRE | TKN_FMT_POST }, { "OR", TKN_FMT_PRE | TKN_FMT_POST }, { "NOT", TKN_FMT_POST }, { "PRINT", TKN_FMT_POST }, { "LET", TKN_FMT_POST }, { "LIST", TKN_FMT_POST }, { "RUN", TKN_FMT_POST }, { "GOTO", TKN_FMT_POST }, { "REM", TKN_FMT_POST }, { "STOP", TKN_FMT_POST }, { "INPUT", TKN_FMT_POST }, { "CONT", TKN_FMT_POST }, { "IF", TKN_FMT_POST }, { "THEN", TKN_FMT_PRE | TKN_FMT_POST }, { "LEN", 1 | TKN_ARG1_TYPE_STR }, { "VAL", 1 | TKN_ARG1_TYPE_STR }, { "RND", 0 }, { "INT", 1 }, { "STR$", 1 | TKN_RET_TYPE_STR }, { "FOR", TKN_FMT_POST }, { "TO", TKN_FMT_PRE | TKN_FMT_POST }, { "STEP", TKN_FMT_PRE | TKN_FMT_POST }, { "NEXT", TKN_FMT_POST }, { "MOD", TKN_FMT_PRE | TKN_FMT_POST }, { "NEW", TKN_FMT_POST }, { "GOSUB", TKN_FMT_POST }, { "RETURN", TKN_FMT_POST }, { "DIM", TKN_FMT_POST }, { "LEFT$", 2 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, { "RIGHT$", 2 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, { "MID$", 3 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, { "CLS", TKN_FMT_POST }, { "PAUSE", TKN_FMT_POST }, { "POSITION", TKN_FMT_POST }, { "PIN", TKN_FMT_POST }, { "PINMODE", TKN_FMT_POST }, { "INKEY$", 0 }, { "SAVE", TKN_FMT_POST }, { "LOAD", TKN_FMT_POST }, { "PINREAD", 1 }, { "ANALOGRD", 1 }, { "DIR", TKN_FMT_POST }, { "DELETE", TKN_FMT_POST }, { "CHR$", 1 | TKN_RET_TYPE_STR }, { "ABS", 1 }, { "SIN", 1 }, { "COS", 1 }, { "DATA", TKN_FMT_POST }, { "READ", TKN_FMT_POST }, { "RESTORE", TKN_FMT_POST }, { "PLAY", TKN_FMT_POST }
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { "(", 0 }, { ")", 0 }, { "+", 0 }, { "-", 0 }, { "*", 0 }, { "/", 0 }, 
+  { "=", 0 }, { ">", 0 }, { "<", 0 }, { "<>", 0 }, { ">=", 0 }, { "<=", 0 }, { ":", TKN_FMT_POST }, { ";", 0 }, { ",", 0 }, { "AND", TKN_FMT_PRE | TKN_FMT_POST }, 
+  { "OR", TKN_FMT_PRE | TKN_FMT_POST }, { "NOT", TKN_FMT_POST }, { "PRINT", TKN_FMT_POST }, { "LET", TKN_FMT_POST }, { "LIST", TKN_FMT_POST }, { "RUN", TKN_FMT_POST }, 
+  { "GOTO", TKN_FMT_POST }, { "REM", TKN_FMT_POST }, { "STOP", TKN_FMT_POST }, { "INPUT", TKN_FMT_POST }, { "CONT", TKN_FMT_POST }, { "IF", TKN_FMT_POST }, 
+  { "THEN", TKN_FMT_PRE | TKN_FMT_POST }, { "LEN", 1 | TKN_ARG1_TYPE_STR }, { "VAL", 1 | TKN_ARG1_TYPE_STR }, { "RND", 0 }, { "INT", 1 }, { "STR$", 1 | TKN_RET_TYPE_STR }, 
+  { "FOR", TKN_FMT_POST }, { "TO", TKN_FMT_PRE | TKN_FMT_POST }, { "STEP", TKN_FMT_PRE | TKN_FMT_POST }, { "NEXT", TKN_FMT_POST }, { "MOD", TKN_FMT_PRE | TKN_FMT_POST }, 
+  { "NEW", TKN_FMT_POST }, { "GOSUB", TKN_FMT_POST }, { "RETURN", TKN_FMT_POST }, { "DIM", TKN_FMT_POST }, { "LEFT$", 2 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, 
+  { "RIGHT$", 2 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, { "MID$", 3 | TKN_ARG1_TYPE_STR | TKN_RET_TYPE_STR }, { "CLS", TKN_FMT_POST }, { "PAUSE", TKN_FMT_POST }, 
+  { "POSITION", TKN_FMT_POST }, { "PIN", TKN_FMT_POST }, { "PINMODE", TKN_FMT_POST }, { "INKEY$", 0 }, { "SAVE", TKN_FMT_POST }, { "LOAD", TKN_FMT_POST }, { "PINREAD", 1 }, 
+  { "ANALOGRD", 1 }, { "DIR", TKN_FMT_POST }, { "DELETE", TKN_FMT_POST }, { "CHR$", 1 | TKN_RET_TYPE_STR }, { "ABS", 1 }, { "SIN", 1 }, { "COS", 1 }, 
+  { "DATA", TKN_FMT_POST }, { "READ", TKN_FMT_POST }, { "RESTORE", TKN_FMT_POST }, { "PLAY", TKN_FMT_POST }, { "FORMAT", TKN_FMT_POST }, { "BEEP", TKN_FMT_POST }
 };
-
 
 /* **************************************************************************
  * PROGRAM FUNCTIONS
@@ -1196,115 +1171,114 @@ int parseUnaryNumExp() {
   }
 }
 
-static unsigned char* findNextDATA(unsigned char *start) {
-    unsigned char *p = start;
+int parse_DATA() {
+  getNextToken();
+  while (curToken != TOKEN_EOL && curToken != TOKEN_CMD_SEP) {
+    getNextToken();
+  }
+  return 0;
+}
+
+static unsigned char *findNextDATA(unsigned char *start,
+                                   unsigned char **lineEndOut)
+{
+    unsigned char *p;
+
+    if (start == NULL)
+        p = &mem[0];
+    else
+        p = start;
+
     while (p < &mem[sysPROGEND]) {
-        uint16_t lineLen = *(uint16_t*)p;
-        if (lineLen == 0) break;
-        
+
+        uint16_t lineLen = *(uint16_t *)p;
+        if (lineLen < 4 || p + lineLen > &mem[sysPROGEND])
+            return NULL;
+
         unsigned char *lineStart = p;
-        p += 2;
-        p += 2;
-        
-        while (p < lineStart + lineLen) {
-            if (*p == TOKEN_DATA) {
-                p++;
-                while (p < lineStart + lineLen && *p == ' ') p++;
-                return p;
+        unsigned char *lineEnd   = p + lineLen;
+        unsigned char *tokenPtr  = lineStart + 4;
+
+        while (tokenPtr < lineEnd) {
+
+            if (*tokenPtr == TOKEN_DATA) {
+
+                tokenPtr++;
+                while (tokenPtr < lineEnd && *tokenPtr == ' ')
+                    tokenPtr++;
+
+                if (lineEndOut)
+                    *lineEndOut = lineEnd;
+
+                return tokenPtr;
             }
-            if (*p == TOKEN_IDENT) {
-                while (p < lineStart + lineLen && *p < 0x80) p++;
-                if (p < lineStart + lineLen) p++;
-            } else if (*p == TOKEN_NUMBER) {
-                p += 1 + sizeof(float);
-            } else if (*p == TOKEN_INTEGER) {
-                p += 1 + sizeof(long);
-            } else if (*p == TOKEN_STRING) {
-                int strLen = strlen((char*)p);
-                p += 1 + strLen;
-            } else if (*p == TOKEN_EOL || p >= lineStart + lineLen) {
+
+            if (*tokenPtr == TOKEN_EOL)
                 break;
-            } else {
-                p++;
-            }
+
+            tokenPtr++;
         }
-        p = lineStart + lineLen;
+
+        p = lineEnd;
     }
+
     return NULL;
 }
 
-int parse_DATA() {
-    getNextToken();
-    while (curToken != TOKEN_EOL && curToken != TOKEN_CMD_SEP) {
-        getNextToken();
-    }
-    return 0;
-}
 
 int parse_READ() {
-    getNextToken();
-    
+
+    getNextToken();   // после READ
+
     while (1) {
-        if (curToken != TOKEN_IDENT) return ERROR_UNEXPECTED_TOKEN;
-        
-        char ident[MAX_IDENT_LEN+1];
-        if (executeMode) strcpy(ident, identVal);
+
+        if (curToken != TOKEN_IDENT)
+            return ERROR_UNEXPECTED_TOKEN;
+
+        char ident[MAX_IDENT_LEN + 1];
+        if (executeMode)
+            strcpy(ident, identVal);
+
         int isStringVar = isStrIdent;
-        getNextToken();  // eat ident
-        
-        if (dataTokenPtr == NULL) {
-            unsigned char *p = &mem[0];
-            while (p < &mem[sysPROGEND]) {
-                uint16_t lineLen = *(uint16_t*)p;
-                if (lineLen == 0) break;
-                
-                p += 2;
-                p += 2;
-                
-                unsigned char *lineEnd = p + (lineLen - 4);
-                while (p < lineEnd) {
-                    if (*p == TOKEN_DATA) {
-                        p++; 
-                        while (p < lineEnd && *p == ' ') p++;
-                        dataTokenPtr = p;
-                        break;
-                    }
-                    
-                    if (*p == TOKEN_IDENT) {
-                        while (p < lineEnd && (*p & 0x80) == 0) p++;
-                        p++;
-                    } else if (*p == TOKEN_NUMBER) {
-                        p += 1 + sizeof(float);
-                    } else if (*p == TOKEN_INTEGER) {
-                        p += 1 + sizeof(long);
-                    } else if (*p == TOKEN_STRING) {
-                        int strLen = strlen((char*)(p+1)) + 1;
-                        p += 1 + strLen;
-                    } else if (*p == TOKEN_EOL) {
-                        break;
-                    } else {
-                        p++;
-                    }
-                }
-                if (dataTokenPtr) break;
-                p = (unsigned char*)((uint16_t*)p - 1) + lineLen;
+
+        getNextToken();  // съели имя переменной
+
+
+        // === гарантируем наличие данных ===
+        while (1) {
+
+            if (dataReadPtr == NULL) {
+                dataReadPtr = findNextDATA(NULL, &dataLineEnd);
+                if (dataReadPtr == NULL)
+                    return ERROR_OUT_OF_DATA;
             }
-            
-            if (dataTokenPtr == NULL) return ERROR_OUT_OF_MEMORY;
+
+            if (dataReadPtr >= dataLineEnd) {
+                dataReadPtr = findNextDATA(dataLineEnd, &dataLineEnd);
+                if (dataReadPtr == NULL)
+                    return ERROR_OUT_OF_DATA;
+                continue;
+            }
+
+            break;
         }
-        
+
+
+        // === читаем значение ===
         unsigned char *savedTokenBuffer = tokenBuffer;
         int savedCurToken = curToken;
-        
-        tokenBuffer = dataTokenPtr;
+
+        tokenBuffer = dataReadPtr;
         getNextToken();
-        
+
         if (isStringVar) {
+
             if (curToken != TOKEN_STRING) {
                 tokenBuffer = savedTokenBuffer;
                 curToken = savedCurToken;
                 return ERROR_EXPR_EXPECTED_STR;
             }
+
             if (executeMode) {
                 if (!storeStrVariable(ident, strVal)) {
                     tokenBuffer = savedTokenBuffer;
@@ -1312,19 +1286,25 @@ int parse_READ() {
                     return ERROR_OUT_OF_MEMORY;
                 }
             }
+
             getNextToken();
-        } else {
+        }
+        else {
+
             int err = parseExpression();
+
             if (err & ERROR_MASK) {
                 tokenBuffer = savedTokenBuffer;
                 curToken = savedCurToken;
                 return err;
             }
+
             if (!IS_TYPE_NUM(err)) {
                 tokenBuffer = savedTokenBuffer;
                 curToken = savedCurToken;
                 return ERROR_EXPR_EXPECTED_NUM;
             }
+
             if (executeMode) {
                 float val = stackPopNum();
                 if (!storeNumVariable(ident, val)) {
@@ -1334,42 +1314,34 @@ int parse_READ() {
                 }
             }
         }
-        
-        dataTokenPtr = tokenBuffer;
-        
-        while (dataTokenPtr < &mem[sysPROGEND] && (*dataTokenPtr == ',' || *dataTokenPtr == ' ')) {
-            if (*dataTokenPtr == ',') {
-                dataTokenPtr++;
-                break;
-            }
-            dataTokenPtr++;
-        }
-        
-        // Если конец строки — сбросить указатель для поиска следующего DATA
-        if (dataTokenPtr >= &mem[sysPROGEND] || *dataTokenPtr == TOKEN_EOL) {
-            dataTokenPtr = NULL;
-        }
-        
-        // Восстанавливаем контекст парсера
+
+        // обновляем указатель DATA
+        dataReadPtr = tokenBuffer;
+
+        while (dataReadPtr < dataLineEnd &&
+              (*dataReadPtr == ',' || *dataReadPtr == ' '))
+            dataReadPtr++;
+
+        // восстанавливаем контекст
         tokenBuffer = savedTokenBuffer;
         curToken = savedCurToken;
         getNextToken();
-        
-        // Проверить, есть ли ещё переменные
+
         if (curToken == TOKEN_COMMA) {
-            getNextToken();  // eat comma
-        } else {
-            break;
+            getNextToken();
+            continue;
         }
+
+        break;
     }
-    
+
     return 0;
 }
 
 int parse_RESTORE() {
-    getNextToken();
-    dataTokenPtr = NULL;
-    return 0;
+  getNextToken();
+  dataReadPtr = NULL;  // сброс указателя данных
+  return 0;
 }
 
 int parsePrimary() {
@@ -1548,6 +1520,7 @@ int parse_RUN() {
     sysVARSTART = sysVAREND = sysGOSUBSTART = sysGOSUBEND = MEMORY_SIZE;
     jumpLineNumber = startLine;
     stopLineNumber = stopStmtNumber = 0;
+    dataReadPtr = NULL;
   }
   return 0;
 }
@@ -1813,7 +1786,7 @@ int parse_GOSUB() {
 // LOAD or LOAD "x"
 // SAVE, SAVE+ or SAVE "x"
 // DELETE "x"
-int parseLoadSaveCmd() {
+int parseIOCmd() {
   int op = curToken;
   char autoexec = 0, gotFileName = 0;
   getNextToken();
@@ -1827,9 +1800,35 @@ int parseLoadSaveCmd() {
       return ERROR_EXPR_EXPECTED_STR;
     gotFileName = 1;
   }
-
   if (executeMode) {
     if (gotFileName) {
+      char fileName[MAX_IDENT_LEN + 1];
+      if (strlen(stackGetStr()) > MAX_IDENT_LEN)
+        return ERROR_BAD_PARAMETER;
+      strcpy(fileName, stackPopStr());
+      if (op == TOKEN_SAVE) {
+        if (!host_saveExtEEPROM(fileName))
+          return ERROR_OUT_OF_MEMORY;
+        host_outputProgMemString(EEPROM_SAVE_OK);
+        host_newLine();
+        host_showBuffer();
+      } else if (op == TOKEN_LOAD) {
+        reset();
+        if (!host_loadExtEEPROM(fileName))
+          return ERROR_BAD_PARAMETER;
+        host_outputProgMemString(EEPROM_LOAD_OK);
+        host_newLine();
+        host_showBuffer();
+      } else if (op == TOKEN_DELETE) {
+        if (!host_removeExtEEPROM(fileName))
+          return ERROR_BAD_PARAMETER;
+        host_outputProgMemString(EEPROM_DELETE_OK);
+        host_newLine();
+        host_showBuffer();
+      } else if (op == TOKEN_PLAY) {
+        host_play(fileName);
+        return 0;
+      }
     } else {
       if (op == TOKEN_SAVE)
         host_saveProgram(autoexec);
@@ -1841,34 +1840,6 @@ int parseLoadSaveCmd() {
     }
   }
   return 0;
-}
-
-int parse_PLAY() {
-    getNextToken();  // eat PLAY
-    
-    // PLAY должен принимать строку в скобках: PLAY("CDE")
-    if (curToken != TOKEN_LBRACKET)
-        return ERROR_UNEXPECTED_TOKEN;
-    getNextToken();  // eat (
-    
-    if (curToken != TOKEN_STRING)
-        return ERROR_EXPR_EXPECTED_STR;
-    
-    char notes[64];
-    if (executeMode) {
-        // Ограничиваем длину для безопасности
-        strncpy(notes, strVal, sizeof(notes) - 1);
-        notes[sizeof(notes) - 1] = 0;
-        host_play(notes);
-    }
-    
-    getNextToken();  // eat string
-    
-    if (curToken != TOKEN_RBRACKET)
-        return ERROR_EXPR_MISSING_BRACKET;
-    getNextToken();  // eat )
-    
-    return 0;
 }
 
 int parseSimpleCmd() {
@@ -1904,6 +1875,13 @@ int parseSimpleCmd() {
         host_showBuffer();
         break;
       case TOKEN_DIR:
+        host_dirExtEEPROM();
+        break;
+      case TOKEN_FORMAT:
+        host_extEEPROM_format();
+        break;
+      case TOKEN_BEEP:
+        host_play("C5");
         break;
     }
   }
@@ -1939,19 +1917,29 @@ int parseStmts() {
       sysSTACKEND = sysSTACKSTART = sysPROGEND;  // clear calculator stack
     int needCmdSep = 1;
     switch (curToken) {
-      case TOKEN_PRINT: ret = parse_PRINT(); break;
+      case TOKEN_PRINT:
+        ret = parse_PRINT();
+        break;
       case TOKEN_LET:
         getNextToken();
         ret = parseAssignment(false);
         break;
-      case TOKEN_IDENT: ret = parseAssignment(false); break;
+      case TOKEN_IDENT:
+        ret = parseAssignment(false);
+        break;
       case TOKEN_INPUT:
         getNextToken();
         ret = parseAssignment(true);
         break;
-      case TOKEN_LIST: ret = parse_LIST(); break;
-      case TOKEN_RUN: ret = parse_RUN(); break;
-      case TOKEN_GOTO: ret = parse_GOTO(); break;
+      case TOKEN_LIST:
+        ret = parse_LIST();
+        break;
+      case TOKEN_RUN:
+        ret = parse_RUN();
+        break;
+      case TOKEN_GOTO:
+        ret = parse_GOTO();
+        break;
       case TOKEN_REM:
         getNextToken();
         getNextToken();
@@ -1960,35 +1948,51 @@ int parseStmts() {
         ret = parse_IF();
         needCmdSep = 0;
         break;
-      case TOKEN_FOR: ret = parse_FOR(); break;
-      case TOKEN_NEXT: ret = parse_NEXT(); break;
-      case TOKEN_GOSUB: ret = parse_GOSUB(); break;
-      case TOKEN_DIM: ret = parse_DIM(); break;
-      case TOKEN_PAUSE: ret = parse_PAUSE(); break;
-
+      case TOKEN_FOR:
+        ret = parse_FOR();
+         break;
+      case TOKEN_NEXT:
+        ret = parse_NEXT();
+        break;
+      case TOKEN_GOSUB:
+        ret = parse_GOSUB();
+        break;
+      case TOKEN_DIM:
+        ret = parse_DIM();
+        break;
+      case TOKEN_PAUSE:
+        ret = parse_PAUSE();
+        break;
       case TOKEN_LOAD:
       case TOKEN_SAVE:
       case TOKEN_DELETE:
-        ret = parseLoadSaveCmd();
+      case TOKEN_PLAY:
+        ret = parseIOCmd();
         break;
-      case TOKEN_PLAY: ret = parse_PLAY(); break;
       case TOKEN_POSITION:
       case TOKEN_PIN:
       case TOKEN_PINMODE:
         ret = parseTwoIntCmd();
         break;
-      case TOKEN_DATA: ret = parse_DATA(); break;
-      case TOKEN_READ: ret = parse_READ(); break;
-      case TOKEN_RESTORE: ret = parse_RESTORE(); break;
+      case TOKEN_DATA:
+        ret = parse_DATA();
+        break;
+      case TOKEN_READ:
+        ret = parse_READ();
+        break;
+      case TOKEN_RESTORE:
+        ret = parse_RESTORE();
+        break;
       case TOKEN_NEW:
       case TOKEN_STOP:
       case TOKEN_CONT:
       case TOKEN_RETURN:
       case TOKEN_CLS:
       case TOKEN_DIR:
-        ret = parseSimpleCmd();
+      case TOKEN_FORMAT:
+      case TOKEN_BEEP:
+        parseSimpleCmd();
         break;
-
       default:
         ret = ERROR_UNEXPECTED_CMD;
     }
@@ -2121,4 +2125,7 @@ void reset() {
   stopLineNumber = 0;
   stopStmtNumber = 0;
   lineNumber = 0;
+  
+  // Сбрасываем указатель данных для READ
+  dataReadPtr = NULL;
 }

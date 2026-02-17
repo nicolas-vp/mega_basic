@@ -1,9 +1,13 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal.h>
+#include <EEPROM.h>
 
 #include "src/basic/basic.h"
 #include "src/host/host.h"
+#include "src/eeprom/eeprom.h"
+
+#include "src/lang/russian_strings.h" 
 
 #define BUZZER_PIN    8
 
@@ -22,19 +26,27 @@ int freeRam() {
 }
 
 void setup() {
-    Wire.begin();
-
     lcd.begin(20, 4);
     lcd.clear();
 
     host_init(BUZZER_PIN);
 
-    unsigned char initMessage[] = {157, 130, 140, 32, 163, 174, 226, 174, 162, 0};
-    host_outputString(initMessage);
-    host_outputFreeMem(freeRam());
-    host_showBuffer();
     reset();
 
+    // Вывод приветствия
+    host_outputProgMemString(INIT_MESSAGE);
+
+    Wire.begin();
+    Wire.setClock(100000);
+    delay(100);
+
+    int eeprom_status = eeprom_init();
+
+    host_outputInt(eeprom_status);
+    host_outputFreeMem(freeRam());
+    host_newLine();
+
+    host_showBuffer();
     host_startupTone();
 }
 
@@ -51,16 +63,26 @@ void loop() {
         ret = tokenize((unsigned char*)input, tokenBuf, TOKEN_BUF_SIZE);
     }
     else {
-        host_loadProgram();
-        tokenBuf[0] = TOKEN_RUN;
-        tokenBuf[1] = 0;
-        autorun = 0;
+        if (eeprom_initialized) {
+            size_t size;
+            if (eeprom_load_file("autorun", mem, &size)) {
+                sysPROGEND = size;
+                tokenBuf[0] = TOKEN_RUN;
+                tokenBuf[1] = 0;
+            } else {
+                autorun = 0;
+            }
+        } else {
+            autorun = 0;
+        }
     }
+    
     if (ret == ERROR_NONE) {
         host_newLine();
         ret = processInput(tokenBuf);
         host_showBuffer();
     }
+    
     if (ret != ERROR_NONE) {
         if (lineNumber !=0) {
             host_outputInt(lineNumber);
